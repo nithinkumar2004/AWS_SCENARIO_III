@@ -1,0 +1,104 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AI Price Suggester</title>
+    <style>
+        body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif; margin: 0; background-color: #f4f7f6; display: flex; justify-content: center; padding-top: 40px; }
+        .container { background: #fff; border-radius: 8px; box-shadow: 0 4px 12px rgba(0,0,0,0.05); overflow: hidden; width: 600px; }
+        h1, h2 { text-align: center; color: #333; }
+        h1 { border-bottom: 1px solid #eee; padding: 20px; margin: 0; }
+        .content { padding: 20px 30px; }
+        .form-section { margin-bottom: 20px; border: 1px dashed #ccc; padding: 15px; border-radius: 5px; }
+        label { display: block; font-weight: 600; margin-bottom: 5px; color: #555; }
+        input[type="file"], input[type="number"] { width: 100%; box-sizing: border-box; padding: 8px; border: 1px solid #ddd; border-radius: 4px; margin-bottom: 10px; }
+        button { background-color: #007bff; color: white; padding: 10px 15px; border: none; border-radius: 4px; cursor: pointer; font-size: 16px; width: 100%; }
+        button:hover { background-color: #0056b3; }
+        #result { margin-top: 20px; padding: 15px; background-color: #e6f7ff; border: 1px solid #b3e0ff; border-radius: 4px; display: none; }
+        #result-price { font-size: 24px; font-weight: bold; color: #0056b3; text-align: center; }
+        #result-reason { font-size: 14px; color: #555; text-align: center; margin-top: 10px; }
+        .status { text-align: center; padding: 10px; font-weight: bold; }
+        .status.ready { color: green; }
+        .status.not-ready { color: red; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>AI Dynamic Price Suggester</h1>
+        <div class="content">
+
+            {% if model_status %}
+                <div class="status ready">Model Status: READY</div>
+            {% else %}
+                <div class="status not-ready">Model Status: NOT TRAINED</div>
+            {% endif %}
+
+            <div class="form-section">
+                <h2>1. Upload & Train Model</h2>
+                <form action="/upload" method="POST" enctype="multipart/form-data">
+                    <label for="file">Upload transactions.csv:</label>
+                    <input type="file" id="file" name="file" accept=".csv" required>
+                    <button type="submit">Upload and Train</button>
+                </form>
+            </div>
+
+            <div class="form-section">
+                <h2>2. Get Price Suggestion</h2>
+                <form id="predict-form">
+                    <label for="sku">Select Item (e.g., SKU-1003):</label>
+                    <input type="text" id="sku" name="sku" value="SKU-1003" placeholder="SKU-1003" disabled>
+                    
+                    <label for="competitor_price">Current Competitor Price ($):</label>
+                    <input type="number" id="competitor_price" name="competitor_price" step="0.01" value="567" required>
+                    
+                    <button type="submit" {% if not model_status %}disabled{% endif %}>Suggest New Price</button>
+                </form>
+            </div>
+
+            <div id="result">
+                <div id="result-price">$0.00</div>
+                <div id="result-reason">Loading...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        document.getElementById('predict-form').addEventListener('submit', async function(event) {
+            event.preventDefault();
+            
+            const price = document.getElementById('competitor_price').value;
+            const resultDiv = document.getElementById('result');
+            const resultPrice = document.getElementById('result-price');
+            const resultReason = document.getElementById('result-reason');
+            
+            resultDiv.style.display = 'block';
+            resultPrice.textContent = 'Calculating...';
+            resultReason.textContent = '';
+            
+            try {
+                const response = await fetch('/predict', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ competitor_price: price })
+                });
+                
+                if (!response.ok) {
+                    const err = await response.json();
+                    throw new Error(err.error || 'Server error');
+                }
+                
+                const data = await response.json();
+                
+                // This matches your summary output
+                resultPrice.textContent = `$${data.suggested_price.toFixed(2)}`; 
+                resultReason.textContent = data.reasoning;
+                
+            } catch (error) {
+                resultPrice.textContent = 'Error';
+                resultReason.textContent = error.message;
+            }
+        });
+    </script>
+</body>
+</html>
